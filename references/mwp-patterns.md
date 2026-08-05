@@ -90,6 +90,8 @@ Key rules:
 - Status is always `complete` (the critique ran); Blocking issues are surfaced via checkpoint, not via `failed` status
 - Add a `0N-critique` row to `pipeline-state.md`; human records the checkpoint outcome in the Notes column
 
+Challenge variant (decision defensibility): when the previous stage's artifact contains judgment decisions that colleagues or stakeholders will challenge (control selections, ratings, severity classifications, scope exclusions), the critique stage red-teams decisions instead of checking a quality checklist. The Layer 3 criteria file holds standing objection lenses (e.g. skeptical peer, cost-conscious manager, compliance officer, operations, evidence sceptic); each decision gets the strongest objection per applicable lens and a verdict -- Defended / Defensible-but-unstated (Advisory: write the rationale down) / Undefendable (Blocking, checkpoint as above). The artifact adds an Anticipated Questions & Answers section for downstream reuse: ADR alternatives-considered sections and report annexes. Defended verdicts carry no severity and need no action. Unlike Pattern 24, the challenge review does not replace the upstream artifact -- the next stage reads both: the original analysis as its content source and the challenge review as defensibility input (unresolved Blocking findings must not be documented downstream as settled decisions). Name the stage `0Nb-challenge`. Reference implementation: `~/Documents/workspaces/cybersecurity/stages/02b-challenge/`.
+
 **Pattern 21: Knowledge Base Layer**
 Use when a workspace's Layer 3 references need to grow and stay current from a stream of incoming source documents, rather than being set once at setup.
 

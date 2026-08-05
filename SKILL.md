@@ -29,7 +29,7 @@ This skill operates in three modes. Full MWP conventions: `references/mwp-conven
 | Mode | Signal | What happens |
 |------|--------|-------------|
 | **Build** | User describes a workflow; no existing workspace at target path | Scaffold complete workspace |
-| **Update** | User wants to add stages to an existing workspace | Add stages; patch CLAUDE.md only |
+| **Update** | User wants to add stages to an existing workspace | Add stages; patch CLAUDE.md + root CONTEXT.md only |
 | **Advisory** | User asks a structural question or needs MWP guidance | Answer citing patterns by name |
 
 | Trigger | Action |
@@ -165,7 +165,7 @@ Use when the user wants to add stages to an existing workspace.
 1. **Read the existing workspace** -- use Glob to list `stages/` and find the last stage number and names. Read root `CLAUDE.md` to get the current routing table.
 2. **Ask** -- what stages do you want to add? (name and purpose of each; one question, one message)
 3. **Generate new stages** -- continue numbering from last stage (e.g. if last is `03-`, next is `04-`). Write each new stage's `CONTEXT.md` referencing the prior stage's `output/` in Inputs. To insert a stage mid-pipeline instead of appending, follow the stage-insertion rule in Pattern 18 (`references/mwp-patterns.md`): renumber downstream stages by default, or use a lone letter suffix on the preceding stage number when renumbering is too disruptive. An insertion also repoints the immediately-downstream stage's Inputs rows to the inserted stage's output -- this specific repointing is allowed despite rule 4 below; nothing else in existing files may change.
-4. **Patch `CLAUDE.md` only** -- add new stage entries to the Routing Table and the Folder Map. Do not touch any existing stage files -- not even to improve, tighten, or fix them. If the user asks you to also edit existing stages, decline:
+4. **Patch `CLAUDE.md` and root `CONTEXT.md` only** -- add new stage entries to CLAUDE.md's Routing Table and Folder Map, and the same routing entry to the root `CONTEXT.md` (Layer 1). The two routing tables duplicate by design and must not drift: after patching, grep the workspace root for the new stage folder name and confirm both files list it. Do not touch any existing stage files -- not even to improve, tighten, or fix them. If the user asks you to also edit existing stages, decline:
 
    > "I can add the new stage now. Editing existing stage files should be a separate, deliberate decision -- not a side-effect of adding a new stage. Stage contracts accumulate assumptions; changing them quietly causes drift."
 
@@ -189,6 +189,7 @@ needs help deciding how to organise their workspace.
 3. **Answer the question** -- cite the relevant MWP pattern by name (e.g. "Per Pattern 5: Canonical Sources, this belongs in `_config/` not duplicated in each stage").
 4. **Recommend scripts for mechanical work** -- if the question involves deterministic work that does not need AI (fetching data, moving files, formatting output, sending email), recommend a local script instead of a stage. Per Pattern 7, scripts go in the relevant stage's `references/` folder, or in `shared/` if used across multiple stages.
 5. **Distinguish stage vs fan-out** -- if the question is whether work should become a new stage or parallel workers inside a stage: a stage transforms the pipeline artifact and warrants a human gate; many homogeneous per-item lookups with small results are an in-stage fan-out (Pattern 23). Cite the pattern.
+6. **Route adversarial-review requests by failure type** -- quality of open-ended output against codifiable criteria is a Pattern 20 critique stage; factual claims needing external verification is Pattern 24 validation; judgment decisions that colleagues or stakeholders will challenge is the Pattern 20 challenge variant (objection lenses, defensibility verdicts); a one-off strategic judgment call that cannot be codified is a Pattern 11 checkpoint -- a deliberation skill (e.g. ai-council) is convened at the checkpoint, never installed as a stage.
 
 ---
 
