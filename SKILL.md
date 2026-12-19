@@ -22,7 +22,7 @@ stage -- no framework, no orchestration runtime, no code.
 This implements the **Sequential pattern** with **context engineering**: each stage loads
 only the context it needs (typically 2,000-8,000 tokens), not the entire workspace.
 
-This skill operates in three modes. Full MWP conventions: `references/mwp-conventions.md`. Pattern catalogue: `references/mwp-patterns.md`.
+This skill operates in four modes. Full MWP conventions: `references/mwp-conventions.md`. Pattern catalogue: `references/mwp-patterns.md`.
 
 ## Quick Reference
 
@@ -31,6 +31,7 @@ This skill operates in three modes. Full MWP conventions: `references/mwp-conven
 | **Build** | User describes a workflow; no existing workspace at target path | Scaffold complete workspace |
 | **Update** | User wants to add stages to an existing workspace | Add stages; patch CLAUDE.md + root CONTEXT.md only |
 | **Advisory** | User asks a structural question or needs MWP guidance | Answer citing patterns by name |
+| **Restructure** | User points at an existing non-MWP folder, repo, or vault and wants it made into (or migrated toward) an MWP workspace | Audit, classify, propose migration map, migrate on approval |
 
 | Trigger | Action |
 |---------|--------|
@@ -53,22 +54,28 @@ This skill operates in three modes. Full MWP conventions: `references/mwp-conven
 digraph mode {
   "User message" [shape=doublecircle];
   "Existing workspace at path?" [shape=diamond];
+  "MWP-structured?" [shape=diamond];
   "Describes a workflow?" [shape=diamond];
   "Asks structural question?" [shape=diamond];
   "Build" [shape=box];
   "Ambiguous" [shape=box, label="Ask: new workspace\nor add stages?"];
   "Update" [shape=box];
   "Advisory" [shape=box];
+  "Restructure" [shape=box];
 
   "User message" -> "Existing workspace at path?";
   "Existing workspace at path?" -> "Describes a workflow?" [label="no"];
-  "Existing workspace at path?" -> "Ambiguous" [label="yes + describes workflow"];
-  "Existing workspace at path?" -> "Update" [label="yes + wants to add stages"];
-  "Existing workspace at path?" -> "Advisory" [label="yes + asks question"];
+  "Existing workspace at path?" -> "MWP-structured?" [label="yes"];
+  "MWP-structured?" -> "Restructure" [label="no"];
+  "MWP-structured?" -> "Ambiguous" [label="yes + describes workflow"];
+  "MWP-structured?" -> "Update" [label="yes + wants to add stages"];
+  "MWP-structured?" -> "Advisory" [label="yes + asks question"];
   "Describes a workflow?" -> "Build" [label="yes"];
   "Describes a workflow?" -> "Advisory" [label="no"];
 }
 ```
+
+`MWP-structured?` = the folder has a `stages/` directory with zero-padded stage folders (`01-`, `02-`) AND a root `CLAUDE.md` with a routing table. If either is missing and the user wants it organised as a workspace, route to Restructure, not Update.
 
 ---
 
@@ -164,8 +171,15 @@ Use when the user wants to add stages to an existing workspace.
 
 1. **Read the existing workspace** -- use Glob to list `stages/` and find the last stage number and names. Read root `CLAUDE.md` to get the current routing table.
 2. **Ask** -- what stages do you want to add? (name and purpose of each; one question, one message)
-3. **Generate new stages** -- continue numbering from last stage (e.g. if last is `03-`, next is `04-`). Write each new stage's `CONTEXT.md` referencing the prior stage's `output/` in Inputs. To insert a stage mid-pipeline instead of appending, follow the stage-insertion rule in Pattern 18 (`references/mwp-patterns.md`): renumber downstream stages by default, or use a lone letter suffix on the preceding stage number when renumbering is too disruptive. An insertion also repoints the immediately-downstream stage's Inputs rows to the inserted stage's output -- this specific repointing is allowed despite rule 4 below; nothing else in existing files may change.
-4. **Patch `CLAUDE.md` and root `CONTEXT.md` only** -- add new stage entries to CLAUDE.md's Routing Table and Folder Map, and the same routing entry to the root `CONTEXT.md` (Layer 1). The two routing tables duplicate by design and must not drift: after patching, grep the workspace root for the new stage folder name and confirm both files list it. Do not touch any existing stage files -- not even to improve, tighten, or fix them. If the user asks you to also edit existing stages, decline:
+3. **Generate new stages** -- continue numbering from last stage (e.g. if last is `03-`, next is `04-`). Write each new stage's `CONTEXT.md` referencing the prior stage's `output/` in Inputs. To insert a stage mid-pipeline instead of appending, follow the stage-insertion rule in Pattern 18 (`references/mwp-patterns.md`): renumber downstream stages by default, or use a lone letter suffix on the preceding stage number when renumbering is too disruptive. An insertion also repoints the immediately-downstream stage's Inputs rows to the inserted stage's output -- this specific repointing is allowed despite rule 5 below; nothing else in existing files may change.
+4. **Referrer check before any renumber or insertion** -- a stage move only happens when step 3's renumber or insertion changes a folder name. Before executing it, find every referrer to the old name and update them in the same change, or do not move:
+   - `grep -r "0N-oldname" <workspace-root>` -- catches Inputs tables, routing tables, CLAUDE.md Folder Map, `pipeline-state.md`.
+   - Check this skill's `--add-dir` Cross-Workspace Data Access table (below) -- any row whose target path contains the moved stage's folder or `output/` is an external consumer in another workspace. That reference lives in a different workspace root and will not show up in the local grep.
+   - Ask the user whether any cross-workspace consumer not in the `--add-dir` table reads this stage -- the table is a curated list, not exhaustive.
+   - Check `.claude/settings.json` and any `shared/*.sh` scripts for hardcoded stage paths.
+
+   A stage with a live referrer is held, or moved only if every referrer is repointed in the same change. If an external `--add-dir` consumer references it, surface that to the user before moving -- the break lands in a different workspace.
+5. **Patch `CLAUDE.md` and root `CONTEXT.md` only** -- add new stage entries to CLAUDE.md's Routing Table and Folder Map, and the same routing entry to the root `CONTEXT.md` (Layer 1). The two routing tables duplicate by design and must not drift: after patching, grep the workspace root for the new stage folder name and confirm both files list it. Do not touch any existing stage files -- not even to improve, tighten, or fix them. If the user asks you to also edit existing stages, decline:
 
    > "I can add the new stage now. Editing existing stage files should be a separate, deliberate decision -- not a side-effect of adding a new stage. Stage contracts accumulate assumptions; changing them quietly causes drift."
 
@@ -175,7 +189,7 @@ Use when the user wants to add stages to an existing workspace.
    | "It's just a small improvement" | Small unintended edits break downstream assumptions. |
    | "The files have redundancy" | Conciseness is not a reason to touch a working contract. |
 
-5. **Report** -- print only the new files created and the updated routing table entries.
+6. **Report** -- print only the new files created and the updated routing table entries.
 
 ---
 
@@ -193,11 +207,67 @@ needs help deciding how to organise their workspace.
 
 ---
 
+## Restructure / Migrate Mode
+
+Use when the user points at an existing folder, repo, or vault that was NOT built as an MWP
+workspace and wants it migrated toward one. This is distinct from Update mode: Update extends
+a conformant workspace and never touches existing files; Restructure deliberately classifies
+and moves files that were never under MWP discipline. Never run Restructure's moves inside an
+Update request, and never apply Update's don't-touch-existing-files rule to a Restructure
+request.
+
+Detection: a folder counts as MWP-structured if it has a `stages/` directory with zero-padded
+stage folders (`01-`, `02-`) AND a root `CLAUDE.md` with a routing table. If either is missing
+and the user wants it organised as a workspace, this is Restructure, not Update.
+
+Follow seven steps. Steps 1-5 never move or delete anything; only step 6 writes.
+
+1. **Inventory before touching** -- list the tree. For each area note what it is, when it was
+   last changed, and what refers to it. No moves or deletions in this pass.
+2. **Find the hidden form** -- ask the owner, or infer and confirm: what is the repeating unit,
+   and where does work enter and leave? Extract the structure that already grew without a
+   skeleton; do not impose a new one over it.
+3. **Classify every file** into one role (this is the reverse of the Build-mode layer
+   assignment). Structural and placeholder files (`.gitkeep`, `.claude/settings.json`) are
+   kept in place, not classified.
+
+   | Role | What it is | MWP home |
+   |------|-----------|----------|
+   | Catalog | Identity and routing | Layer 0/1 -- `CLAUDE.md`, root `CONTEXT.md` |
+   | Contract | How a step works | Layer 2 -- `stages/0N-name/CONTEXT.md` |
+   | Factory | Stable reference | Layer 3 -- `references/`, `_config/`, `shared/` |
+   | Product | Run-specific artifact | Layer 4 -- `stages/0N-name/output/` |
+   | Dead | Stale, duplicated, or superseded | `_archive/` -- removed from the pipeline, never deleted |
+
+4. **Find what points at each file before proposing any move** -- check links inside the
+   workspace, sibling `../` paths, this skill's `--add-dir` table, `.claude/settings.json`,
+   `shared/*.sh`, and any outside consumers (other repos, cron jobs, agent configs with
+   hardcoded paths). The tree does not name outside consumers -- ask the owner. A file with a
+   live referrer is held, or moved only if every referrer is updated in the same change.
+5. **Propose before moving** -- present the target tree and a migration map (one row per file:
+   old path, new path, role, referrers found). Get explicit approval against step 4's findings.
+   Do not proceed on a general go-ahead that predates seeing the map.
+6. **Migrate: copy, verify, then remove** -- confirm the workspace is git-tracked or backed up
+   first. For each file: check whether the destination already exists case-folded (on macOS,
+   renaming to `CONTEXT.md` silently overwrites an existing `context.md` -- surface every such
+   hit at the approval gate); copy to the new home; verify parity (file count and content
+   hash); then remove the original, leaving a one-line pointer where something referred to it.
+   Copy symlink targets, not the link. Rewrite the relative links inside moved files, not only
+   the referrers to them. If migration is interrupted, the backup is the recovery point -- do
+   not resume a half-moved tree. Write the new `CLAUDE.md` and `CONTEXT.md` contracts; dedupe
+   toward one home per fact (Pattern 5).
+7. **Validate** -- every stage `CONTEXT.md` names exact Inputs/Process/Outputs; status is
+   readable from `pipeline-state.md` alone; no routing file carries reference content
+   (Pattern 6); no fact lives in two places (Pattern 5). Report the before/after tree and the
+   `_archive/` contents, then end with: "Run `setup` to populate `_config/` before the first run."
+
+---
+
 ## Naming Conventions
 
 See `references/mwp-conventions.md` for the full set. Key rules:
 
-- Folders and files: `lowercase-with-hyphens` (exception: `_config/` uses underscore prefix)
+- Folders and files: `lowercase-with-hyphens` (exception: `_config/` and `_archive/` use underscore prefix)
 - Stage folders: zero-padded two-digit prefix: `01-`, `02-`, `03-`
 - Parallel branches: letter suffix on same number (`01a-`, `01b-`), merge stage at next number (`02-merge`)
 - Output artifacts: `YYYY-MM-DD-{topic-slug}-{artifact-type}.md`
@@ -256,3 +326,5 @@ own `output/` folder. Exception: knowledge-base workspace's `run-ingest.sh` hand
 | No manifest on conditional exit | Downstream stage reads stale or missing manifest | Skipped stages write `Status: skipped` manifest with reason |
 | Mixing Layer 3 and Layer 4 concerns | Stable references polluted by run-specific data | Layer 3 = factory (stable); Layer 4 = product (per-run) |
 | Worker sub-agent writes to output/ or pipeline-state | Non-deterministic handoffs; state drift | Only the stage owner writes artifacts (Pattern 23) |
+| Renumber/insert without referrer check | Cross-workspace `--add-dir` consumer breaks silently | Grep workspace + scan the `--add-dir` table before any stage move (Update mode step 4) |
+| Running Restructure's moves under an Update request | Overwrites working stage contracts that should stay untouched | Restructure and Update are separate modes; confirm which before moving anything |

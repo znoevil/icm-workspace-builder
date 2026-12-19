@@ -45,6 +45,7 @@ The full pattern catalogue (Patterns 1-24) lives in `mwp-patterns.md`.
 ## Naming Conventions
 
 - Folders and files: `lowercase-with-hyphens`
+- Underscore-prefix folders (workspace-level, not stages): `_config/`, `_archive/`
 - Stage folders: zero-padded prefix: `01-`, `02-`, `03-`
 - Placeholders: `{{SCREAMING_SNAKE_CASE}}`
 - Output artifacts: `{topic-slug}-{artifact-type}.md`
@@ -55,7 +56,7 @@ The full pattern catalogue (Patterns 1-24) lives in `mwp-patterns.md`.
 - CONTEXT.md files: under 80 lines
 - Reference files: under 200 lines (split if longer)
 - Plain English; no jargon
-- No em dashes anywhere in the repo
+- No em dashes in generated content
 - Empty persistent folders get `.gitkeep`
 - Every markdown file readable by someone with markdown/git basics but no engineering background
 
